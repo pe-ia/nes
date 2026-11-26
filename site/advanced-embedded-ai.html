@@ -1,0 +1,1492 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Advanced Embedded AI · NES Study</title>
+  <meta name="description" content="Interactive study page for the NES Week 11 lecture on advanced embedded AI: inference metrics and trade-offs, cloud AI versus edge intelligence, offloading, AI accelerators and hardware heterogeneity, end-to-end latency and energy per frame, orchestration of AI inference across distributed edge nodes, and language models at the edge.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23a3162b'/%3E%3Cpath d='M7 21h5V11h8v10h5' stroke='white' stroke-width='3' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/advanced-embedded-ai.css">
+</head>
+<body>
+
+<header class="topbar">
+  <button class="icon-btn" type="button" data-nav-toggle aria-label="Open contents">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    Contents
+  </button>
+  <span class="topbar-progress"><span data-progress-answered>0 / 0</span> answered</span>
+</header>
+<div class="scrim"></div>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Lecture contents">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">NES</span>
+      <span class="brand-text"><b>NES Study</b><span>Networked Embedded Systems</span></span>
+    </a>
+
+    <div class="progress-card">
+      <div class="progress-row"><span>Questions answered</span><b data-progress-answered>0 / 0</b></div>
+      <div class="progress-bar"><span data-progress-bar></span></div>
+      <div class="progress-sub"><span>Right on first try: <b data-progress-first>0</b></span><button class="link-btn" type="button" data-quiz-reset>Reset</button></div>
+    </div>
+
+    <nav class="toc" data-toc></nav>
+
+    <div class="sidebar-foot">
+      <a class="icon-btn" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        All lectures
+      </a>
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="Toggle dark mode">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        Theme
+      </button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="content">
+      <div class="hero">
+        <div class="crumbs"><a href="index.html">NES Study</a> / Week 11: Advanced Embedded AI</div>
+        <h1>Advanced Embedded AI</h1>
+        <p class="hero-lead">When on-device AI is not enough: what inference costs and how to measure it, why AI moves from the cloud towards the edge, why the same model behaves differently on different accelerators, and how a cluster of edge nodes discovers, provisions and migrates inference services so that a latency requirement is still met.</p>
+        <div class="hero-meta">
+          <span class="chip">36 topics</span>
+          <span class="chip">15 interactive labs</span>
+          <span class="chip">69 questions</span>
+          <span class="chip">Slides: R. Morabito, DTU Compute</span>
+        </div>
+      </div>
+
+      <!-- ================================================================ -->
+      <div class="part-head"><span class="part-label">Part 1</span><h2>AI inference: fundamentals and trade-offs</h2></div>
+
+      <!-- 01 -->
+      <section class="topic" id="recap" data-part="Inference basics" data-short="Where we left off">
+        <header class="topic-head">
+          <span class="topic-num">01</span>
+          <div><h2>From the previous lectures</h2><p class="kicker">The agenda, and what this lecture builds on</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p><a href="embedded-ai.html">Week 8</a> showed how to squeeze a small model onto one microcontroller. This lecture asks what happens when that single device is not enough.</p>
+              <p>The answer is to stop thinking about one device and start thinking about a team: sensors, nearby edge computers and the cloud, sharing the work of running AI.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>Slide 5 recalls three earlier slides:</p>
+              <ul>
+                <li>The <strong>cloud-fog-edge continuum</strong> (<a href="nes-intro.html">Week 1</a>): computing and AI are distributed between cloud, fog and edge as the application needs.</li>
+                <li>The <strong>computing continuum</strong> with its real-world example, a smart speaker: wake-word detection at the edge, speech recognition in the cloud (<a href="embedded-ai.html">Week 8</a>).</li>
+                <li>The <strong>TinyML workflow</strong>: collect data, pre-process, design and train a model, evaluate, convert, deploy and make inferences (<a href="embedded-ai.html">Week 8</a>).</li>
+              </ul>
+              <p>The agenda of this lecture (slide 4), which is also how this page is organised:</p>
+              <ul>
+                <li>AI inference: fundamentals and trade-offs</li>
+                <li>From cloud AI to edge intelligence</li>
+                <li>Hardware heterogeneity and inference performance</li>
+                <li>Distributed edge AI: challenges and orchestration</li>
+                <li>Beyond traditional inference: generative and agentic AI</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="recap"></div>
+      </section>
+
+      <!-- 02 -->
+      <section class="topic" id="training-inference" data-part="Inference basics" data-short="Training vs inference">
+        <header class="topic-head">
+          <span class="topic-num">02</span>
+          <div><h2>Training vs inference</h2><p class="kicker">Learning once, answering forever</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Training is studying for the exam: slow, expensive, done with a mountain of examples. Inference is answering one question after the exam: quick, and done again and again.</p>
+              <p>A model that can tell cats from dogs was shown thousands of labelled pictures during training. During inference it gets one new picture and says "cat".</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p><strong>Training phase</strong></p>
+              <ul>
+                <li>Process: training a machine learning model with large datasets and updating it using specific algorithms.</li>
+                <li>Outcome: a trained model ready for deployment.</li>
+              </ul>
+              <p><strong>Inference (prediction) phase</strong></p>
+              <ul>
+                <li>Deployment of the trained model in real-world scenarios.</li>
+                <li>Accepts new data and produces predictions.</li>
+                <li>Resource requirement: <strong>less computationally intensive</strong> compared to the training phase.</li>
+              </ul>
+              <p>In the slide's picture, the untrained network "learns new capabilities from existing data" and the trained model "is used for inference over new data". Training needs the forward pass, the backward pass and many repetitions; inference needs only one forward pass per input, which is why it can fit on small devices at all.</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/training-inference-flow.png" alt="Flow chart: training data and hyperparameters feed an ML algorithm in the training phase, which produces a trained model; in the prediction phase new data goes through the trained model to give a prediction" width="760" height="555"></div>
+              <figcaption><b>Slide 6.</b> Training phase and prediction phase. Source as printed on the slide: Verbraeken, J., Wolting, M., Katzy, J., Kloppenburg, J., Verbelen, T. and Rellermeyer, J.S., 2020. A survey on distributed machine learning. ACM Computing Surveys, 53(2), pp. 1-33.</figcaption>
+            </figure>
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/training-inference-nn.png" alt="Top: a training dataset of cat and dog pictures goes through an untrained neural network and becomes a trained model. Bottom: new data goes through the trained model, which labels it" width="1100" height="645"></div>
+              <figcaption><b>Slide 7.</b> Training: the untrained network learns from existing data. Inference: the trained model is used over new data.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="training-inference"></div>
+      </section>
+
+      <!-- 03 -->
+      <section class="topic" id="why-inference" data-part="Inference basics" data-short="Why inference matters">
+        <header class="topic-head">
+          <span class="topic-num">03</span>
+          <div><h2>Why should we care about inference?</h2><p class="kicker">Three reasons on one slide</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>A recipe is written once but cooked every evening. If cooking is wasteful, the waste adds up far beyond the effort of writing the recipe.</p>
+              <p>Inference is the cooking. It happens over and over, often on small battery devices, and somebody is waiting for the answer.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>Slide 8 gives three reasons:</p>
+              <ul>
+                <li><strong>1. Train once, infer many times.</strong> Training is a one-off cost; every single request pays the inference cost again. Over the life of a deployed model the inference total usually dominates.</li>
+                <li><strong>2. Inference on low-power edge devices.</strong> The device that runs the model may be a phone, a single-board computer or a microcontroller, with little memory, compute and energy.</li>
+                <li><strong>3. Need to get responses to the user quickly.</strong> Inference sits in the interactive path, so its latency is felt directly.</li>
+              </ul>
+              <p>These three points lead straight to the metrics of the next topic: cost and energy (1 and 2), model size (2) and latency (3).</p>
+            </div>
+          </div>
+        </div>
+        <div data-lab="infer-many"></div>
+        <div class="quiz" data-quiz="why-inference"></div>
+      </section>
+
+      <!-- 04 -->
+      <section class="topic" id="metrics" data-part="Inference basics" data-short="Inference metrics">
+        <header class="topic-head">
+          <span class="topic-num">04</span>
+          <div><h2>Metrics for inference</h2><p class="kicker">Six ways to judge a deployed model</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Judging a car only by top speed would be silly. You also ask how much it carries, how much fuel it burns, and what it costs.</p>
+              <p>A deployed model is judged the same way: is it right, is it fast, how many requests can it take, how big is it, how much energy and money does each answer cost?</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <ul>
+                <li><strong>Accuracy:</strong> inference accuracy can be close to test accuracy, <em>if</em> the data come from the same distribution. (Week 8 covered what happens when they do not: drift.)</li>
+                <li><strong>Throughput:</strong> how many examples we can classify in some amount of time.</li>
+                <li><strong>Latency:</strong> how long it takes to get a prediction for a single example.</li>
+                <li><strong>Model size:</strong> how much memory we need to store or transmit the model for prediction.</li>
+                <li><strong>Energy use:</strong> how much energy we use to produce each prediction.</li>
+                <li><strong>Cost:</strong> how much money all this will cost us.</li>
+              </ul>
+              <p>The slide illustrates three of them: object detection running on a video (throughput and latency), a chart of model sizes growing over the years (model size), and a news headline about the cost of generative AI, with the note "4 million dollars for training GPT-3!" (cost).</p>
+            </div>
+          </div>
+        </div>
+        <figure class="fig fig-wide">
+          <div class="fig-frame"><img src="img/advanced-embedded-ai/metrics-figures.png" alt="Three illustrations: object detection boxes drawn on a street scene, a chart of the number of model parameters growing over time, and a news headline saying ChatGPT and generative AI are booming but the costs can be extraordinary" width="1100" height="260"></div>
+          <figcaption><b>Slide 9.</b> Illustrations of the metrics. Sources as printed on the slide: model size chart from blog.contact-software.com (2022, "Gross, groesser, gigantisch: die Folgen der Riesenmodelle in der KI"); cost headline from cnbc.com (13 March 2023, "ChatGPT and generative AI are booming, but at a very expensive price"). The object detection image has its own image source link on the slide.</figcaption>
+        </figure>
+        <div data-lab="sort-metrics"></div>
+        <div class="quiz" data-quiz="metrics"></div>
+      </section>
+
+      <!-- 05 -->
+      <section class="topic" id="inference-vs-network" data-part="Inference basics" data-short="Inference ≠ network">
+        <header class="topic-head">
+          <span class="topic-num">05</span>
+          <div><h2>Inference throughput and latency are not network throughput and latency</h2><p class="kicker">Same words, different quantities</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>A restaurant has two speeds: how fast the kitchen cooks, and how fast the delivery rider gets to your door. A fast kitchen does not help if the rider is stuck in traffic, and a fast rider cannot fix a slow kitchen.</p>
+              <p>In a networked AI system the kitchen is the inference and the rider is the network. Both have a "throughput" and a "latency", and they are different numbers.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>Slides 10 and 11 put a "not equal" sign between two boxes:</p>
+              <div class="table-wrap">
+                <table class="tt">
+                  <thead><tr><th></th><th>Inference</th><th class="out">Network</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>Throughput</strong></td><td>predictions per second the model and its hardware can produce</td><td class="out">bits per second the link can carry</td></tr>
+                    <tr><td><strong>Latency</strong></td><td>time from input ready to prediction ready, for one example</td><td class="out">time for the data to travel between the devices</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <ul>
+                <li>What a user of a networked embedded AI system experiences is the <strong>sum</strong> of the delays and the <strong>minimum</strong> of the throughputs along the path.</li>
+                <li>The two can pull in opposite directions. Batching several inputs raises inference throughput but makes each input wait, so its latency grows. Moving inference to a faster remote machine lowers inference latency but adds network latency.</li>
+                <li>Slide 42 later writes the sum explicitly: T<sub>total</sub> = T<sub>network</sub> + T<sub>queue</sub> + T<sub>preprocess</sub> + T<sub>inference</sub> + T<sub>postprocess</sub>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div data-lab="batch"></div>
+        <div class="quiz" data-quiz="inference-vs-network"></div>
+      </section>
+
+      <!-- 06 -->
+      <section class="topic" id="tradeoffs" data-part="Inference basics" data-short="Trade-offs">
+        <header class="topic-head">
+          <span class="topic-num">06</span>
+          <div><h2>Inference trade-offs</h2><p class="kicker">No free improvements</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>A blanket that is too short: pull it up to warm your shoulders and your feet stick out. Most tricks that improve one inference metric take something away from another.</p>
+              <p>So there is no "best" way to run a model. There is only the best way for what <em>you</em> care about most.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <ul>
+                <li>When designing an AI system for inference, there are <strong>trade-offs</strong> among all these metrics.</li>
+                <li>Most "techniques" do not give free improvements, but have some trade-off where some metrics get better and others get worse.</li>
+                <li>There is <strong>no one-size-fits-all "best" way</strong> to do AI inference.</li>
+                <li>We need to decide <strong>which metric we value the most</strong>. The slide adds: keep that in mind as we design a networked embedded AI system.</li>
+              </ul>
+              <p>Examples from Week 8: quantisation shrinks the model and speeds it up but may cost accuracy; a bigger model is more accurate but slower, larger and hungrier. Slide 35 later asks exactly this kind of question: which device would you choose for a latency-sensitive, a battery-powered or a cost-minimising application?</p>
+            </div>
+          </div>
+        </div>
+        <div data-lab="tradeoff"></div>
+        <div class="quiz" data-quiz="tradeoffs"></div>
+      </section>
+
+      <!-- ================================================================ -->
+      <div class="part-head"><span class="part-label">Part 2</span><h2>From cloud AI to edge intelligence</h2></div>
+
+      <!-- 07 -->
+      <section class="topic" id="why-cloud" data-part="Cloud to edge" data-short="Cloud inference">
+        <header class="topic-head">
+          <span class="topic-num">07</span>
+          <div><h2>Why cloud-based AI inference, and where it hurts</h2><p class="kicker">"Cloud computing is great, but..."</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>The cloud is a giant shared kitchen: huge ovens, always staffed, and you can order as much as you like. That is why most AI answers are cooked there today.</p>
+              <p>But every order has to travel there and back. When the road is blocked, you get a "connection error" and no dinner at all.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <ul>
+                <li>Most inference today is run on <strong>cloud platforms</strong>.</li>
+                <li>The cloud supports <strong>large amounts of compute</strong>, and makes it easy to access it and make it reliable.</li>
+                <li>This is a good place to put AI that needs to think about data.</li>
+                <li>For interactive models, <strong>latency</strong> is critical.</li>
+              </ul>
+              <p>The slide lists five reasons in a box: <strong>1. Massive model sizes, 2. Specialized hardware, 3. Elastic scalability, 4. Rapid model updates, 5. "The Growing Shift."</strong> The fifth item is not explained on the slide; given what follows, we read it as the growing shift of inference away from the cloud towards the edge.</p>
+              <p><strong>Cloud computing is great, but...</strong> slides 13 and 14 show only screenshots: a translation app with "Network Error", a smart display with "Connection error", a streaming service with "Something went wrong", and a chatbot reporting "network error" and "ChatGPT is at capacity right now". The message: a cloud-only service depends on the network being up and on the cloud having capacity, and the user sees it immediately when either fails.</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/cloud-outages.png" alt="Collage of screenshots showing a network error in a phone app, a connection error on a smart display, an error page of a streaming service and a chatbot saying it is at capacity" width="1100" height="515"></div>
+              <figcaption><b>Slides 13 and 14.</b> What cloud-only services look like when the network or the cloud capacity fails.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="why-cloud"></div>
+      </section>
+
+      <!-- 08 -->
+      <section class="topic" id="edge-computing" data-part="Cloud to edge" data-short="Edge computing">
+        <header class="topic-head">
+          <span class="topic-num">08</span>
+          <div><h2>Edge computing</h2><p class="kicker">Four drivers: latency, bandwidth, privacy, connectivity</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Edge computing opens small local kitchens in every neighbourhood. The food arrives faster, less has to be trucked across the country, your order stays in the neighbourhood, and you still eat when the motorway is closed.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>The idea is to <strong>push applications, data and computing power to the edge of the Internet</strong>, near mobile devices, sensors and end users.</p>
+              <p><strong>Main drivers</strong> (slide 15):</p>
+              <ul>
+                <li><strong>Latency:</strong> data processing close to where it originates avoids the round-trip time to the cloud.</li>
+                <li><strong>Bandwidth:</strong> optimisation of communication to and from the cloud.</li>
+                <li><strong>Privacy / security:</strong> sensitive data stays local.</li>
+                <li><strong>Connectivity:</strong> continued processing (in some cases) despite lack of connectivity to the cloud.</li>
+              </ul>
+              <p>The slide's architecture has three layers: a <strong>cloud layer</strong> (big data processing, data warehousing) reached over the Internet, an <strong>edge layer</strong> of edge nodes or servers (data processing and reduction, data caching and buffering, control response, virtualisation) reached over LAN/WAN, and a <strong>device layer</strong> of sensors and controllers.</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/edge-architecture.png" alt="Edge computing architecture with a cloud layer holding a cloud server, an edge layer with three edge nodes or servers, and a device layer with a phone, a car, a robot and a factory" width="1100" height="639"></div>
+              <figcaption><b>Slide 15.</b> Edge computing architecture: cloud layer, edge layer, device layer.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div data-lab="sort-drivers"></div>
+        <div class="quiz" data-quiz="edge-computing"></div>
+      </section>
+
+      <!-- 09 -->
+      <section class="topic" id="ei-levels" data-part="Cloud to edge" data-short="Levels of edge intelligence">
+        <header class="topic-head">
+          <span class="topic-num">09</span>
+          <div><h2>Cloud intelligence vs edge intelligence</h2><p class="kicker">A six-level ladder</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>"Cloud or edge" is not a yes-or-no question. It is a ladder. At the bottom everything, learning and answering, happens in the cloud. At the top everything happens on the device itself.</p>
+              <p>Each step up sends less data away, or sends it less far.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>The pyramid on slide 16, from the bottom up:</p>
+              <div class="table-wrap">
+                <table class="tt">
+                  <thead><tr><th>Level</th><th>Name on the slide</th><th class="out">Training</th></tr></thead>
+                  <tbody>
+                    <tr><td>(base)</td><td>Cloud intelligence: training and inference on the cloud</td><td class="out">cloud</td></tr>
+                    <tr><td>1</td><td>Cloud-edge co-inference</td><td class="out">cloud</td></tr>
+                    <tr><td>2</td><td>In-edge co-inference</td><td class="out">cloud</td></tr>
+                    <tr><td>3</td><td>On-device inference</td><td class="out">cloud</td></tr>
+                    <tr><td>4</td><td>Cloud-edge co-training</td><td class="out">cloud and edge</td></tr>
+                    <tr><td>5</td><td>All in-edge</td><td class="out">edge</td></tr>
+                    <tr><td>6</td><td>All on-device</td><td class="out">device</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <ul>
+                <li>The arrow on the left reads "reduced amount or shorten path of data offloading": higher levels offload less data, or over a shorter path.</li>
+                <li>A brace marks levels 1 to 3 as "training on the cloud": only the inference moves. From level 4 up, training moves too.</li>
+                <li>Week 8's TinyML sits at level 3 (train in the cloud, infer on the device), with on-device learning reaching for level 6.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/ei-pyramid.png" alt="Pyramid with cloud intelligence at the base and six levels above it: cloud-edge co-inference, in-edge co-inference, on-device inference, cloud-edge co-training, all in-edge and all on-device" width="1100" height="886"></div>
+              <figcaption><b>Slide 16.</b> Six levels of edge intelligence. Source: Zhou, Z., Chen, X., Li, E., Zeng, L., Luo, K. and Zhang, J., 2019. Edge intelligence: Paving the last mile of artificial intelligence with edge computing. Proceedings of the IEEE, 107(8), pp. 1738-1762.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div data-lab="levels"></div>
+        <div class="quiz" data-quiz="ei-levels"></div>
+      </section>
+
+      <!-- 10 -->
+      <section class="topic" id="edge-devices" data-part="Cloud to edge" data-short="Inference on edge devices">
+        <header class="topic-head">
+          <span class="topic-num">10</span>
+          <div><h2>AI inference on edge devices</h2><p class="kicker">Laptops and smartphones</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Your phone can run a model itself. Your photos and voice then never leave your pocket, and the model can be tuned to you.</p>
+              <p>The price: the model has to fit in the phone's memory, and the company that built it has just handed a copy to every user.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <ul>
+                <li>Inference can run on your laptop or smartphone. Then the <strong>size of the model</strong> becomes more of an issue, because of <strong>limited smartphone memory</strong>.</li>
+                <li>This is good for <strong>user privacy and security</strong>, but not as good for companies that want to keep their models private.</li>
+                <li>It can be used to deploy <strong>personalized models</strong>.</li>
+              </ul>
+              <p>The slide's picture shows a smartwatch transmitting data over BLE to a phone, which runs on-device inference and on-device training and sends the real-time result back: an end device and a nearby edge device sharing the work.</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/on-device-phone.png" alt="A smartwatch on a wrist transmits data via BLE to a smartphone that runs on-device inference and on-device training and returns a real-time result" width="913" height="477"></div>
+              <figcaption><b>Slide 17.</b> On-device inference and training on a phone, fed by a watch over BLE. Image source as printed on the slide: taogu.site/project-mdl/1.mdldroidlite/.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="edge-devices"></div>
+      </section>
+
+      <!-- 11 -->
+      <section class="topic" id="mcu-inference" data-part="Cloud to edge" data-short="Inference on MCUs">
+        <header class="topic-head">
+          <span class="topic-num">11</span>
+          <div><h2>AI inference on embedded systems (MCUs)</h2><p class="kicker">Inference right at the source</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>A security guard does not phone headquarters about every leaf that blows past. The guard watches, and calls only when something happens.</p>
+              <p>A sensor with a tiny model does the same: it looks at its own data and only speaks up when it matters.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <ul>
+                <li>Sometimes we want <strong>inference right at the source</strong>: on the sensor where data is collected.</li>
+                <li>Example: a surveillance camera taking video. We do not want to stream the video to the cloud, especially if most of it is not interesting.</li>
+                <li><strong>Energy use</strong> is very important here.</li>
+              </ul>
+              <p>This is the TinyML of <a href="embedded-ai.html">Week 8</a>. In wireless terms (<a href="wireless-nes.html">Week 10</a>), the radio is often the most expensive component to keep on, so a model that decides locally what is worth sending saves both bandwidth and battery.</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/tinyml-board.png" alt="A small microcontroller board next to a TinyML logo" width="763" height="531"></div>
+              <figcaption><b>Slide 18.</b> TinyML: inference on a microcontroller board.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div data-lab="source-filter"></div>
+        <div class="quiz" data-quiz="mcu-inference"></div>
+      </section>
+
+      <!-- 12 -->
+      <section class="topic" id="lifecycle" data-part="Cloud to edge" data-short="Edge AI lifecycle">
+        <header class="topic-head">
+          <span class="topic-num">12</span>
+          <div><h2>Edge AI and TinyML lifecycle</h2><p class="kicker">Two extra steps, and a huge gap in resources</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Shipping a model to a data centre is like moving house with a lorry: load it and go. Shipping it to a microcontroller is like moving with a bicycle: first you have to repack everything and decide what stays behind.</p>
+              <p>That repacking is the two extra steps in the lifecycle.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <ul>
+                <li><strong>Traditional ML lifecycle:</strong> data processing, model design and training, model deployment, model serving.</li>
+                <li><strong>Edge AI / TinyML lifecycle:</strong> data processing, model design and training, <strong>model conversion</strong>, <strong>model optimization</strong>, model deployment, <strong>on-device</strong> model serving.</li>
+              </ul>
+              <p>The slide compares the two kinds of target:</p>
+              <div class="table-wrap">
+                <table class="tt">
+                  <thead><tr><th></th><th>Microprocessor</th><th>Ratio</th><th class="out">Microcontroller</th></tr></thead>
+                  <tbody>
+                    <tr><td>Compute</td><td>1 GHz to 4 GHz</td><td>about 10x</td><td class="out">1 MHz to 400 MHz</td></tr>
+                    <tr><td>Memory</td><td>512 MB to 64 GB</td><td>about 10 000x</td><td class="out">2 KB to 512 KB</td></tr>
+                    <tr><td>Storage</td><td>64 GB to 4 TB</td><td>about 100 000x</td><td class="out">32 KB to 2 MB</td></tr>
+                    <tr><td>Power</td><td>30 W to 100 W</td><td>about 1000x</td><td class="out">150 µW to 23.5 mW</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <ul>
+                <li><strong>Microprocessor</strong> (single-board computer running Linux): universal code portability and compatibility on the plus side; cost, power consumption and engineering effort on the minus side.</li>
+                <li><strong>Microcontroller:</strong> lower code portability, but better on cost, power and engineering effort.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <figure class="fig fig-wide">
+          <div class="fig-frame"><img src="img/advanced-embedded-ai/lifecycle.png" alt="Two chains of arrows. Traditional ML lifecycle: data processing, model design and training, model deployment, model serving. Edge AI and TinyML lifecycle adds model conversion and model optimization before deployment and ends in on-device model serving. Below, a comparison of microprocessor and microcontroller platforms" width="1100" height="408"></div>
+          <figcaption><b>Slide 19.</b> Traditional ML lifecycle versus Edge AI / TinyML lifecycle, and microprocessor versus microcontroller. Source as printed on the slide: content from github.com/edgeimpulse/courseware-embedded-machine-learning and github.com/tinyMLx/courseware/tree/master/edX.</figcaption>
+        </figure>
+        <div class="quiz" data-quiz="lifecycle"></div>
+      </section>
+
+      <!-- 13 -->
+      <section class="topic" id="definitions" data-part="Cloud to edge" data-short="Edge AI vs edge intelligence">
+        <header class="topic-head">
+          <span class="topic-num">13</span>
+          <div><h2>Be careful with the definitions</h2><p class="kicker">Edge AI is not quite edge intelligence</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>"Edge AI" is the act: running a model on a box near the data. "Edge intelligence" is the bigger picture: a whole system of connected devices that collects, stores, processes and decides close to the data.</p>
+              <p>People mix the words up all the time, so always check what an author means.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p class="ax-quote">"Edge Intelligence refers to a set of connected systems and devices for data collection, caching, processing, and analysis in proximity to where data is collected, with the purpose of enhancing the quality and speed of data processing and to protect the privacy and security of data."</p>
+              <p>(6G Whitepaper on Edge Intelligence, arxiv.org/abs/2004.14850)</p>
+              <ul>
+                <li><strong>"Edge AI"</strong> refers to executing AI algorithms in edge computing environments, involving hardware and software like AI models and accelerators.</li>
+                <li><strong>"Edge Intelligence"</strong> is a broader concept, and it encompasses the ability of edge systems to process data, infer insights, and make autonomous decisions using AI.</li>
+                <li>This distinction is <strong>not universally strict</strong>, as terms like "AI on Edge" and "Intelligent Edge" vary in meaning in the literature.</li>
+              </ul>
+              <p>Source as printed on the slide: Morabito, R. and Chiang, M., 2024. Exploring Edge AI Inference in Heterogeneous Environments: Requirements, Challenges, and Solutions. In IoT Edge Intelligence. Springer Nature Switzerland AG.</p>
+            </div>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="definitions"></div>
+      </section>
+
+      <!-- 14 -->
+      <section class="topic" id="cloud-essential" data-part="Cloud to edge" data-short="Cloud still essential">
+        <header class="topic-head">
+          <span class="topic-num">14</span>
+          <div><h2>Cloud is still essential</h2><p class="kicker">Three levels that work together</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Moving AI to the edge does not close the cloud. A local doctor handles the everyday cases and sends the hard ones to the hospital.</p>
+              <p>The edge gives the quick answer with a small model. The cloud, with its big model, takes what the edge cannot handle.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>The figure on slide 21 shows three levels:</p>
+              <ul>
+                <li><strong>End level:</strong> devices (cameras, drones) send analysis requests after video preprocessing.</li>
+                <li><strong>Edge level:</strong> a well-trained <em>small</em> DNN returns "results directly from edge"; alternatively the edge runs the low-level DNN layers.</li>
+                <li><strong>Cloud level:</strong> a well-trained <em>large</em> DNN returns "results from cloud"; or the cloud runs the higher-level DNN layers and returns "results of edge-cloud collaboration".</li>
+              </ul>
+              <p>So there are three ways to serve one request: entirely at the edge, entirely in the cloud, or split between them, with the first layers at the edge and the rest in the cloud. The cloud also remains the place where large models are trained and stored (see the models' repository on slide 38).</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/cloud-edge-levels.png" alt="Three stacked levels. End level: cameras and a drone send analysis requests after video preprocessing. Edge level: low level DNN layers and a well-trained small DNN that returns results directly from the edge. Cloud level: higher level DNN layers and a well-trained large DNN that return results from the cloud" width="913" height="900"></div>
+              <figcaption><b>Slide 21.</b> End, edge and cloud levels cooperating. Source as printed on the slide: "Convergence of edge computing and deep learning: A comprehensive survey", arxiv.org/pdf/1907.08349.pdf.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="cloud-essential"></div>
+      </section>
+
+      <!-- 15 -->
+      <section class="topic" id="offloading" data-part="Cloud to edge" data-short="Offloading">
+        <header class="topic-head">
+          <span class="topic-num">15</span>
+          <div><h2>Offloading</h2><p class="kicker">Handing the heavy lifting to someone stronger</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>If a box is too heavy, you ask for help. You can hand over the whole box, or carry one end while a friend carries the other.</p>
+              <p>A weak device does the same with a heavy model: it sends the data to a stronger machine, or it runs the first part of the network itself and lets the stronger machine finish.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>When running heavy deep learning models on resource-constrained edge devices, slide 22 names two forms:</p>
+              <ul>
+                <li><strong>Distributing neural network execution</strong> (inference) across devices, edge servers, and the cloud.</li>
+                <li><strong>Offloading the data to be inferenced</strong> to peer devices, edge devices, and the cloud.</li>
+              </ul>
+              <p>The figure names four patterns by who helps whom:</p>
+              <ul>
+                <li><strong>D2C offloading:</strong> device to cloud.</li>
+                <li><strong>D2E offloading:</strong> device to edge server.</li>
+                <li><strong>D2D offloading:</strong> device to peer devices.</li>
+                <li><strong>Hybrid offloading:</strong> a mix of device, edge and cloud.</li>
+              </ul>
+              <p>Offloading buys compute and pays with communication. Whether it is worth it is the question of slide 48.</p>
+            </div>
+          </div>
+        </div>
+        <figure class="fig fig-wide">
+          <div class="fig-frame"><img src="img/advanced-embedded-ai/offloading.png" alt="Four panels: D2C offloading from an edge device to a cloud server, D2E offloading from an edge device to an edge server, D2D offloading between edge devices, and hybrid offloading combining edge device, edge server and cloud server" width="1100" height="230"></div>
+          <figcaption><b>Slide 22.</b> D2C, D2E, D2D and hybrid offloading. Source as printed on the slide: "Edge Intelligence: Empowering Intelligence to the Edge of Network", ieeexplore.ieee.org/abstract/document/9596610.</figcaption>
+        </figure>
+        <div data-lab="sort-offload"></div>
+        <div class="quiz" data-quiz="offloading"></div>
+      </section>
+
+      <!-- 16 -->
+      <section class="topic" id="caching-deployment" data-part="Cloud to edge" data-short="Caching and deployment">
+        <header class="topic-head">
+          <span class="topic-num">16</span>
+          <div><h2>Caching and edge intelligence deployment</h2><p class="kicker">Keep data nearby, and decide where models live</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>A corner shop keeps popular goods on its own shelves, so nobody has to drive to the warehouse. Edge caching keeps data, and the results worked out from it, close to the people who need them.</p>
+              <p>And someone has to decide which shop stocks what. For AI the question is: which model goes on which machine?</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p><strong>Caching</strong> (slide 23):</p>
+              <ul>
+                <li>Data generated by mobile users and gathered from surrounding environments are collected and stored on edge devices and microclouds.</li>
+                <li>Such data are processed and analysed by intelligent algorithms to provide services for end users.</li>
+              </ul>
+              <p>The figure's chain: <em>data collection</em> (navigation, smartphone, camera, traffic light, electricity meter, water meter) is stored in the <em>cache</em> (smartphone, micro vehicle cloud, UAV, AUV), goes through a <em>data process</em> (hardware, algorithms) and serves the <em>end users</em> (vehicles, smart devices, smart spaces, humans).</p>
+              <p><strong>Deployment</strong> (slide 24): the "deployment issues of intelligent edge" are <strong>how and where to deploy DL models</strong> for optimising edge computing networks (systems). The figure shows a DL model, edge nodes and end devices, with "intelligent management" deciding "how and where to deploy?".</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/caching.png" alt="Data collection sources feed a caching block made of smartphone, micro vehicle cloud, UAV and AUV; the cache stores and passes data to a data process block and serves end users such as vehicles, smart devices, smart spaces and humans" width="1100" height="567"></div>
+              <figcaption><b>Slide 23.</b> Edge caching: collect, cache, process, serve. Source as printed on the slide: "Edge Intelligence: Empowering Intelligence to the Edge of Network", ieeexplore.ieee.org/abstract/document/9596610.</figcaption>
+            </figure>
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/deployment.png" alt="A DL model on the left, connected by intelligent management to edge computing networks and systems with edge nodes and end devices, with the question how and where to deploy" width="1100" height="402"></div>
+              <figcaption><b>Slide 24.</b> Deployment issues of the intelligent edge: how and where to deploy? Same source as slide 23.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="caching-deployment"></div>
+      </section>
+
+      <!-- ================================================================ -->
+      <div class="part-head"><span class="part-label">Part 3</span><h2>Hardware heterogeneity and inference performance</h2></div>
+
+      <!-- 17 -->
+      <section class="topic" id="chips" data-part="Hardware" data-short="Edge AI chips">
+        <header class="topic-head">
+          <span class="topic-num">17</span>
+          <div><h2>Edge AI chips: a growing market</h2><p class="kicker">From benchmarks in 2019 to a selling point in 2024</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>A few years ago running AI on a phone was a struggle that engineers wrote papers about. Now phone makers put "AI" on the box.</p>
+              <p>What changed is the silicon: chips built to run neural networks have become a normal part of consumer devices.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p><strong>Market</strong> (slide 25). The chart "The edge AI chip industry is poised for growth" shows edge AI chips by device, in millions of units:</p>
+              <div class="table-wrap">
+                <table class="tt">
+                  <thead><tr><th>Year</th><th>Smartphone</th><th>Tablet</th><th>Speaker</th><th>Wearable</th><th class="out">Enterprise edge</th></tr></thead>
+                  <tbody>
+                    <tr><td>2020</td><td>500</td><td>75</td><td>75</td><td>50</td><td class="out">50</td></tr>
+                    <tr><td>2024</td><td>1,000</td><td>100</td><td>150</td><td>100</td><td class="out">250</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>That is 750 million units in 2020 and 1,600 million forecast for 2024. The slide highlights the enterprise edge segment, which grows fivefold.</p>
+              <p><strong>2019 vs 2024</strong> (slide 28). On the left, plots from a 2019 study of inference on phones: frames per second for two models across low-end, mid-end and high-end phone generations, and inference time on a CPU compared with a DSP. On the right, 2024 headlines about a phone launch "betting heavily on AI" with AI-powered camera, translation and editing tools.</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/chips-market.png" alt="Bar chart of edge AI chips by device in millions of units for 2020 and 2024, split into smartphone, tablet, speaker, wearable and enterprise edge, with the 2024 enterprise edge bar of 250 highlighted" width="1100" height="552"></div>
+              <figcaption><b>Slide 25.</b> Edge AI chips by device, 2020 and 2024 (millions of units). Source as printed on the slide: "Bringing AI to the device: Edge AI chips come into their own", bit.ly/3r31lJv (chart credits MarketsandMarkets and Deloitte analysis).</figcaption>
+            </figure>
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/edge-2019-2024.png" alt="Left: bar charts of frames per second on low-end, mid-end and high-end phones and of inference time on CPU versus DSP. Right: news articles about a phone maker betting on AI features" width="1100" height="554"></div>
+              <figcaption><b>Slide 28.</b> AI inference at the edge, 2019 vs 2024. Sources as printed on the slide: Wu, C.J. et al., 2019. Machine learning at Facebook: Understanding inference at the edge. IEEE HPCA, pp. 331-344; theguardian.com (18 January 2024) and mobilesyrup.com (17 January 2024).</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="chips"></div>
+      </section>
+
+      <!-- 18 -->
+      <section class="topic" id="accelerators" data-part="Hardware" data-short="AI acceleration">
+        <header class="topic-head">
+          <span class="topic-num">18</span>
+          <div><h2>Edge AI chips: AI acceleration</h2><p class="kicker">CPU, GPU, VPU, FPGA, TPU</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>A neural network is mostly one job repeated millions of times: multiply and add. A CPU is a clever all-rounder that does a few of those at a time.</p>
+              <p>An accelerator is a factory line built for just that job. It is less flexible, but it does thousands of multiplications side by side.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>Slide 26 shows three edge boards and the family of processors that can sit on them: <strong>CPU, GPU, VPU, FPGA, TPU</strong>.</p>
+              <p>Slide 27 compares how three of them multiply:</p>
+              <ul>
+                <li><strong>CPU:</strong> a few threads, each doing one multiplication at a time: "parallelized <em>scalar</em> multiplication".</li>
+                <li><strong>GPU:</strong> many thread blocks, each working on a whole vector: "parallelized <em>vector</em> multiplication".</li>
+                <li><strong>TPU:</strong> matrix multiply units: "parallelized <em>matrix</em> multiplication".</li>
+              </ul>
+              <p>Since a layer of a neural network is a matrix multiplication (<a href="embedded-ai.html">Week 8</a>), hardware that multiplies whole matrices at once matches the workload best.</p>
+              <p>What the letters stand for (general background, not on the slide): GPU, graphics processing unit; VPU, vision processing unit; FPGA, field-programmable gate array; TPU, tensor processing unit, a chip built for the tensor operations of neural networks.</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/accelerators.png" alt="Three edge AI boards above a row of processor types: CPU, GPU, VPU, FPGA and TPU, each with a picture of a chip or module" width="1100" height="584"></div>
+              <figcaption><b>Slide 26.</b> Edge boards and the processor types used for AI acceleration. Source as printed on the slide: thinkautonomous.ai/blog/vision-processing-units-vpus/.</figcaption>
+            </figure>
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/cpu-gpu-tpu.png" alt="CPU with three threads doing parallelized scalar multiplication, GPU with thread blocks doing parallelized vector multiplication, TPU with matrix multiply units doing parallelized matrix multiplication" width="798" height="1043"></div>
+              <figcaption><b>Slide 27.</b> CPU vs GPU vs TPU. Source as printed on the slide: newsletter.theaiedge.io/p/lets-speed-up-our-machine-learning.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="accelerators"></div>
+      </section>
+
+      <!-- 19 -->
+      <section class="topic" id="hetero-nodes" data-part="Hardware" data-short="Three edge AI nodes">
+        <header class="topic-head">
+          <span class="topic-num">19</span>
+          <div><h2>Heterogeneous edge AI nodes</h2><p class="kicker">Three boards, three accelerators</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Three workers are hired for the same job, but one speaks only French, one only Japanese, and one only Spanish, and each brought different tools.</p>
+              <p>The three boards of this lecture are like that: similar in size and purpose, completely different inside. They return for the rest of the lecture as the edge AI cluster.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <div class="table-wrap">
+                <table class="tt">
+                  <thead><tr><th>Feature</th><th>Coral Dev Board</th><th>Jetson Nano</th><th class="out">UP Squared AI Edge X</th></tr></thead>
+                  <tbody>
+                    <tr><td>CPU chipset</td><td>NXP i.MX 8M SoC (quad Cortex-A53, Cortex-M4F)</td><td>Quad-core ARM Cortex-A57 MPCore processor</td><td class="out">Intel Apollo Lake SoC Atom x7-E3950</td></tr>
+                    <tr><td><strong>AI accelerator chipset</strong></td><td><strong>Google Edge TPU</strong> coprocessor: 4 TOPS (int8)</td><td><strong>GPU</strong>, NVIDIA Maxwell architecture with 128 NVIDIA CUDA cores</td><td class="out">Movidius Myriad X <strong>VPU</strong>, integrated</td></tr>
+                    <tr><td>Memory RAM</td><td>1 GB LPDDR4</td><td>4 GB LPDDR4</td><td class="out">8 GB LPDDR4</td></tr>
+                    <tr><td>Storage</td><td>8 GB eMMC, MicroSD card slot</td><td>MicroSD card slot</td><td class="out">64 GB eMMC</td></tr>
+                    <tr><td>Connectivity</td><td>Ethernet (1 x GbLAN), WiFi, Bluetooth</td><td>Ethernet (1 x GbLAN), WiFi</td><td class="out">WiFi 802.11 AC 2T2R + Bluetooth 4.2 (BLE) + *LTE + Gigabit Ethernet</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <ul>
+                <li>The slide highlights the accelerator row: a <strong>TPU</strong>, a <strong>GPU</strong> and a <strong>VPU</strong>.</li>
+                <li>"4 TOPS (int8)" means the Edge TPU performs 4 trillion operations per second on 8-bit integers, so it needs fully quantised models (<a href="embedded-ai.html">Week 8</a>).</li>
+                <li>RAM differs by a factor of eight (1 GB to 8 GB), so even "does the model fit?" has a different answer per board.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="hetero-nodes"></div>
+      </section>
+
+      <!-- 20 -->
+      <section class="topic" id="hw-sw" data-part="Hardware" data-short="HW and SW heterogeneity">
+        <header class="topic-head">
+          <span class="topic-num">20</span>
+          <div><h2>Hardware and software heterogeneity</h2><p class="kicker">A different toolchain per board, and what follows from it</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>The same film has to be re-encoded for every type of player. The same model has to be recompiled for every type of accelerator, each time with a different tool.</p>
+              <p>So you cannot simply copy a model from one board to the next, and you cannot assume it will run equally fast there.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <ul>
+                <li>Each board has a <strong>different software pipeline</strong> for compiling the ML models.</li>
+                <li><strong>ML inference latency varies from board to board</strong> according to the compiler parameters.</li>
+              </ul>
+              <p>The three pipelines on slide 30:</p>
+              <ul>
+                <li><strong>NVIDIA Jetson Nano: TensorRT.</strong> Pretrained networks, optimised with JetPack / TensorRT, for real-time inferencing.</li>
+                <li><strong>Edge TPU: TensorFlow Lite.</strong> A TensorFlow model is trained, exported as a frozen graph, converted to a TensorFlow Lite model and then compiled into an Edge TPU model.</li>
+                <li><strong>UP Board: OpenVINO.</strong> Train a model, run the Model Optimizer to get an intermediate representation (IR: an .xml and a .bin file), and execute it with the Inference Engine from the user application.</li>
+              </ul>
+              <p><strong>Major implications</strong> (slide 31):</p>
+              <ul>
+                <li>Impossible full "out of the box" devices' interoperability.</li>
+                <li>AI inference latency may vary from board to board.</li>
+                <li>Lack of seamless AI inference provisioning and offloading.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/pipelines.png" alt="Three model compilation pipelines: NVIDIA Jetson Nano with TensorRT, Edge TPU with TensorFlow Lite, and UP Board with OpenVINO using a model optimizer, an intermediate representation and an inference engine" width="1100" height="513"></div>
+              <figcaption><b>Slide 30.</b> One software pipeline per board: TensorRT, TensorFlow Lite for the Edge TPU, and OpenVINO.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="hw-sw"></div>
+      </section>
+
+      <!-- 21 -->
+      <section class="topic" id="pipeline" data-part="Hardware" data-short="Inference pipeline">
+        <header class="topic-head">
+          <span class="topic-num">21</span>
+          <div><h2>AI inference is more than executing a neural network</h2><p class="kicker">Six steps, and the accelerator does only one</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Buying a faster oven does not make dinner instant. Somebody still has to chop the vegetables before and plate the food after, and carry the trays to and from the oven.</p>
+              <p>An AI accelerator is the oven. Preparing the picture and reading out the result still happen on the ordinary CPU.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>The timeline on slide 32 has two lanes, the <strong>AI inference processor</strong> (GPU, TPU, VPU or CPU) and the <strong>CPU</strong>, and six numbered steps:</p>
+              <div class="table-wrap">
+                <table class="tt">
+                  <thead><tr><th>Step</th><th>What happens</th><th class="out">Where</th></tr></thead>
+                  <tbody>
+                    <tr><td>0</td><td>ML model loading (e.g., neural network)</td><td class="out">AI inference processor</td></tr>
+                    <tr><td>1</td><td>Process input data (e.g., resize, normalize, color-space conversion, etc.)</td><td class="out">CPU</td></tr>
+                    <tr><td>2</td><td>Load processed input</td><td class="out">AI inference processor</td></tr>
+                    <tr><td>3</td><td>Pass processed input to the ML model</td><td class="out">AI inference processor</td></tr>
+                    <tr><td>4</td><td>Inference computation</td><td class="out">AI inference processor</td></tr>
+                    <tr><td>5</td><td>Transform output data</td><td class="out">CPU</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <ul>
+                <li>Preprocessing and postprocessing <strong>may run on the CPU, even when inference is accelerated</strong>.</li>
+                <li>Data transfers, memory access, and software runtimes introduce <strong>additional overhead</strong>.</li>
+                <li>A faster accelerator <strong>does not necessarily guarantee lower end-to-end inference latency</strong>.</li>
+              </ul>
+              <p>General background: this is Amdahl's law. If only the inference step is sped up, the end-to-end time can never drop below the time of everything else.</p>
+            </div>
+          </div>
+        </div>
+        <figure class="fig fig-wide">
+          <div class="fig-frame"><img src="img/advanced-embedded-ai/inference-pipeline.png" alt="Timeline with two lanes. On the AI inference processor lane: ML model loading, load processed input, pass processed input to the ML model, inference computation. On the CPU lane: process input data, transform output data" width="1100" height="158"></div>
+          <figcaption><b>Slide 32.</b> The steps of one inference, split between the AI inference processor (top lane) and the CPU (bottom lane).</figcaption>
+        </figure>
+        <div data-lab="pipeline"></div>
+        <div class="quiz" data-quiz="pipeline"></div>
+      </section>
+
+      <!-- 22 -->
+      <section class="topic" id="same-model" data-part="Hardware" data-short="Same model, three devices">
+        <header class="topic-head">
+          <span class="topic-num">22</span>
+          <div><h2>Same AI model, different edge devices</h2><p class="kicker">One camera frame, three latencies</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Give the same sum to three people with different calculators. All get the same answer, but not at the same speed.</p>
+              <p>Look closely at where each one loses time. The GPU is four times faster at the sum itself, yet it needs longer to get ready.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>Consider an object detection application processing a single camera frame on three different devices (slide 33, <strong>illustrative values</strong>):</p>
+              <div class="table-wrap">
+                <table class="tt">
+                  <thead><tr><th>Device</th><th>Preprocess</th><th>Inference</th><th>Postprocess</th><th class="out">Total</th></tr></thead>
+                  <tbody>
+                    <tr><td>CPU-only</td><td>15 ms</td><td>85 ms</td><td>10 ms</td><td class="out">110 ms</td></tr>
+                    <tr><td>GPU</td><td>25 ms</td><td>20 ms</td><td>10 ms</td><td class="out">55 ms</td></tr>
+                    <tr><td>Edge TPU</td><td>15 ms</td><td>12 ms</td><td>8 ms</td><td class="out">35 ms</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <ul>
+                <li>The GPU cuts inference from 85 ms to 20 ms (4.25 times faster), but the total only halves (110 ms to 55 ms).</li>
+                <li>On the GPU, preprocessing (25 ms) is now the <strong>largest</strong> part, and it is 10 ms slower than on the CPU-only device. The slide gives no reason; slide 32's "data transfers, memory access, and software runtimes" is the natural explanation.</li>
+                <li>On the Edge TPU, inference takes 12 ms, about half of the CPU-side steps (15 ms + 8 ms = 23 ms), which now dominate the frame.</li>
+                <li>In frames per second (1 / total): about 9, 18 and 29.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/device-bars.png" alt="Stacked bars of end-to-end processing time per frame: CPU-only 110 ms dominated by inference, GPU 55 ms, Edge TPU 35 ms, each split into preprocessing, inference and postprocessing" width="1100" height="393"></div>
+              <figcaption><b>Slide 33.</b> End-to-end processing time per frame, split into preprocessing, inference and postprocessing (illustrative values).</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div data-lab="devices"></div>
+        <div class="quiz" data-quiz="same-model"></div>
+      </section>
+
+      <!-- 23 -->
+      <section class="topic" id="energy" data-part="Hardware" data-short="Energy per frame">
+        <header class="topic-head">
+          <span class="topic-num">23</span>
+          <div><h2>The energy perspective: which device would you choose?</h2><p class="kicker">E = P × T, and three different answers</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>A sports car gets you there sooner but burns more fuel per minute. Whether the trip costs more fuel depends on both: how thirsty the engine is and how long it runs.</p>
+              <p>Here the GPU finishes in half the time of the CPU and still uses more energy per frame, because it draws more than twice the power.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>Assume the following average power consumption during processing (slides 34 and 35, <strong>illustrative values</strong>):</p>
+              <div class="table-wrap">
+                <table class="tt">
+                  <thead><tr><th>Device</th><th>Total latency</th><th>Average power</th><th class="out">Energy per frame</th></tr></thead>
+                  <tbody>
+                    <tr><td>CPU-only</td><td>110 ms</td><td>5 W</td><td class="out">0.55 J</td></tr>
+                    <tr><td>GPU</td><td>55 ms</td><td>12 W</td><td class="out">0.66 J</td></tr>
+                    <tr><td>Edge TPU</td><td>35 ms</td><td>4 W</td><td class="out">0.14 J</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="formula">E<sub>frame</sub> = P<sub>avg</sub> × T<sub>frame</sub> <span class="eq-note">5 W × 0.110 s = 0.55 J; 12 W × 0.055 s = 0.66 J; 4 W × 0.035 s = 0.14 J</span></div>
+              <p><strong>Question on slide 35: which device would you choose?</strong> The slide leaves it open. Worked out with its numbers:</p>
+              <ul>
+                <li><strong>A latency-sensitive application:</strong> the Edge TPU, with the lowest total latency (35 ms). The GPU (55 ms) is second.</li>
+                <li><strong>A battery-powered application:</strong> the Edge TPU again, with the lowest energy per frame (0.14 J, about a quarter of the CPU's). Note that the GPU is the <em>worst</em> choice here (0.66 J) although it is twice as fast as the CPU: faster is not the same as more efficient.</li>
+                <li><strong>An application minimising hardware cost:</strong> the slide gives no prices, so its numbers cannot settle this. The CPU-only device is the natural candidate, since it needs no accelerator at all, provided 110 ms per frame (about 9 frames per second) is good enough.</li>
+              </ul>
+              <p>This is slide 11's point in numbers: no single device is best on every metric, so you must first decide which metric matters most.</p>
+            </div>
+          </div>
+        </div>
+        <div data-lab="energy"></div>
+        <div class="quiz" data-quiz="energy"></div>
+      </section>
+
+      <!-- ================================================================ -->
+      <div class="part-head"><span class="part-label">Part 4</span><h2>Distributed edge AI: challenges and orchestration</h2></div>
+
+      <!-- 24 -->
+      <section class="topic" id="orchestration-3c" data-part="Distributed edge AI" data-short="3C orchestration">
+        <header class="topic-head">
+          <span class="topic-num">24</span>
+          <div><h2>End-to-end orchestration and management</h2><p class="kicker">Computing, caching and communication, decided together</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>A logistics company cannot plan its warehouses without looking at the roads. The fastest warehouse is useless if the only road to it is jammed.</p>
+              <p>Orchestration is the planner that decides which machine does which job. For AI at the edge, it must look at the machines and the network at the same time.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p><strong>Computing and communication co-design and orchestration</strong> (slide 36):</p>
+              <ul>
+                <li>Joint orchestration of <strong>computing, caching, and communication (3C)</strong> is crucial across the cloud-to-things continuum.</li>
+                <li>The aim is to optimise distributed AI/ML workloads, <strong>considering both network and computing infrastructure</strong>.</li>
+              </ul>
+              <p><strong>Orchestration challenges</strong> (slide 37):</p>
+              <ul>
+                <li>Traditional computing infrastructure orchestration is insufficient. It must account for <strong>network dynamics</strong> to avoid bottlenecks.</li>
+                <li>Policies must balance <strong>latency, computation times, energy consumption, and accuracy</strong> for training and inference tasks.</li>
+              </ul>
+              <p>The slide's figure shows a network graph with one link marked "bottleneck", a jagged latency trace captioned "Network latency is tricky!!", and four nodes with traffic lights in different states: node health changes over time, and so does the network between them.</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/network-latency.png" alt="A network graph with a bottleneck link, a noisy latency trace over time labelled network latency is tricky, and four nodes each with a traffic light showing a different state" width="1100" height="287"></div>
+              <figcaption><b>Slide 37.</b> A bottleneck link, a latency trace and four nodes in different states. Link printed on the slide: bravenewgeek.com/everything-you-know-about-latency-is-wrong/.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="orchestration-3c"></div>
+      </section>
+
+      <!-- 25 -->
+      <section class="topic" id="distributed-edge" data-part="Distributed edge AI" data-short="Distributed edge inference">
+        <header class="topic-head">
+          <span class="topic-num">25</span>
+          <div><h2>AI inference in the distributed edge</h2><p class="kicker">From one edge node to many</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Most studies imagine one customer, one local shop and one warehouse. Real towns have many shops of different sizes, with different roads between them, and customers everywhere.</p>
+              <p>The research question of this part: with many different edge nodes around, who should serve whom?</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>The basic picture (slide 38): an <strong>end device</strong> sends an <em>inference request</em> to an <strong>edge</strong> node, which runs the <em>inference computation</em> and returns the <em>inference result</em>. The <strong>cloud</strong> holds the <strong>models' repository</strong> (model 1 to model 4) from which edge nodes get their models.</p>
+              <p>From the perspective of distributed edge AI systems, related studies had primarily focused on theoretical models and simple scenarios involving interactions between a single device or edge and the cloud:</p>
+              <ul>
+                <li><strong>Not many scenarios where multiple edge nodes are involved.</strong></li>
+                <li><strong>Hardware heterogeneity and networking aspects are often not considered.</strong></li>
+              </ul>
+              <p>Slide 39 draws the realistic case: several edge nodes, each serving several end devices, exchanging work with each other (red arrows) and all connected to the cloud repository. Slide 40 states the question:</p>
+              <p class="ax-quote">How can we optimize resource allocation for AI inference across heterogeneous distributed edge nodes?</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/distributed-edge.png" alt="A cloud with a models' repository of four models above three edge nodes that each execute inference; the edge nodes are linked to each other and each serves two end devices with inference requests and results" width="1100" height="532"></div>
+              <figcaption><b>Slide 39.</b> Distributed edge AI: a cloud model repository, several cooperating edge nodes, and end devices sending requests and getting results.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="distributed-edge"></div>
+      </section>
+
+      <!-- 26 -->
+      <section class="topic" id="latency" data-part="Distributed edge AI" data-short="Latency requirement">
+        <header class="topic-head">
+          <span class="topic-num">26</span>
+          <div><h2>Challenges and requirements: latency</h2><p class="kicker">Communication plus computing, against a deadline</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>From "hey assistant" to the answer, time is spent in two places: carrying your words there and back, and thinking about them.</p>
+              <p>If the total is too long the conversation feels broken. For a self-driving car it is worse than awkward.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p><strong>Latency components:</strong> composed of <strong>communication latency</strong> (data exchange) and <strong>computing latency</strong> (AI inference execution). Slide 42 breaks the sum down further:</p>
+              <div class="formula">T<sub>total</sub> = T<sub>network</sub> + T<sub>queue</sub> + T<sub>preprocess</sub> + T<sub>inference</sub> + T<sub>postprocess</sub></div>
+              <p><strong>Latency significance:</strong> crucial for inference, which requires <strong>near real-time execution for prompt responses</strong>. Examples from the slide:</p>
+              <ul>
+                <li>Voice assistants need predictions within <strong>200 ms</strong>.</li>
+                <li>Tactile Internet and autonomous driving operations demand below <strong>10 ms</strong> latency.</li>
+              </ul>
+              <p>Source as printed on the slide: Campolo, C., Iera, A. and Molinaro, A., 2023. Network for Distributed Intelligence: a Survey and Future Perspectives. IEEE Access.</p>
+              <p>Two notes on the slides. Slide 41 describes computing latency as "AI inference execution" while the otherwise identical text on slide 42 says "model training/inference execution"; for this lecture the inference reading is the relevant one. And the formula's first two terms belong to getting the request to the node and waiting there; the last three are slide 33's preprocess, inference and postprocess.</p>
+            </div>
+          </div>
+        </div>
+        <div data-lab="budget"></div>
+        <div class="quiz" data-quiz="latency"></div>
+      </section>
+
+      <!-- 27 -->
+      <section class="topic" id="reliability" data-part="Distributed edge AI" data-short="Reliability, in practice">
+        <header class="topic-head">
+          <span class="topic-num">27</span>
+          <div><h2>Challenges and requirements: reliability, and what practice adds</h2><p class="kicker">Working every time, on every kind of box</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>A lift that works 99 times out of 100 is not a good lift. For some systems "usually fine" is not good enough, because the one failure is the one that hurts someone.</p>
+              <p>And in a real deployment the boxes come from different makers, appear and disappear, and sit on a network that keeps changing. The system has to cope with all of that.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p><strong>Reliability components</strong> (slide 43):</p>
+              <ul>
+                <li>The ability of the network to consistently perform its intended function accurately and dependably.</li>
+                <li>Key aspects: includes <strong>error rates, uptime, and fault tolerance</strong>.</li>
+              </ul>
+              <p><strong>Reliability significance:</strong></p>
+              <ul>
+                <li>Crucial for consistent AI performance: ensures that AI systems can function correctly and deliver accurate results over time, <strong>regardless of network conditions</strong>.</li>
+                <li>Impact on AI applications: high reliability is essential for <strong>mission-critical AI applications where errors or downtime can have severe consequences</strong>.</li>
+              </ul>
+              <p>Slide 44 shows the example: a Reuters report of 8 November 2023, "GM's Cruise recalling 950 driverless cars after pedestrian dragged in crash" (source link on the slide: reuters.com).</p>
+              <p><strong>In practice</strong> (slide 45): realistic and more complex Edge AI/IoT deployment scenarios demand additional requirements to be fulfilled:</p>
+              <ul>
+                <li><strong>Plug and play interoperability</strong> among edge devices embedding different AI accelerators (e.g., GPU, VPU, TPU).</li>
+                <li><strong>Agnostic AI inference services discovery and provisioning.</strong></li>
+                <li><strong>Combined computing- and networking-aware orchestration mechanisms</strong>, suitable for satisfying the Quality of Service (QoS) requirements of AI-enabled applications.</li>
+              </ul>
+              <p>These three are answered one by one by the practical solution on slide 49.</p>
+            </div>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="reliability"></div>
+      </section>
+
+      <!-- 28 -->
+      <section class="topic" id="provisioning" data-part="Distributed edge AI" data-short="Which node?">
+        <header class="topic-head">
+          <span class="topic-num">28</span>
+          <div><h2>AI inference provisioning in the distributed edge</h2><p class="kicker">Which edge node should serve this request?</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Choosing a supermarket checkout, you look at two things: how long each queue is, and how far you have to walk to it. The empty till at the far end is not always the fastest choice.</p>
+              <p>An inference request faces the same choice between edge nodes: how busy is the node, and how far away is it on the network?</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>Two groups of information decide (slide 46):</p>
+              <ul>
+                <li><strong>Edge nodes resources:</strong> computation capabilities.</li>
+                <li><strong>Network performance:</strong> latency and bandwidth.</li>
+              </ul>
+              <p>The slide's figure shows a camera (end device) sending an inference request into a cluster of four edge nodes with loads of <strong>50%, 90%, 0% and 30%</strong>. Two network latencies are marked: <strong>38 ms</strong> to the node with 50% load and <strong>47 ms</strong> to the node with 30% load. (Two of the nodes are both labelled "Edge Node 4" on the slide, which looks like a labelling slip; they are different boards with different loads.)</p>
+              <p>The question (slide 47):</p>
+              <p class="ax-quote">Which Edge AI node can best provide a specific AI inference service while meeting the requesting device's QoS requirements?</p>
+              <p>The slide gives no single right answer for its figure, and it cannot: the node at 38 ms is closer but busier, the node at 47 ms is further but less loaded, and the idle node's network latency is not given. Both kinds of information are needed, which is the point.</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/provisioning.png" alt="An end device camera sends an inference request into a cluster of four edge nodes with loads of 50 percent, 90 percent, 0 percent and 30 percent; network latencies of 38 ms and 47 ms are marked on two of the paths" width="1100" height="571"></div>
+              <figcaption><b>Slide 46.</b> One request, four candidate nodes with different loads, and different network latencies to reach them.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="provisioning"></div>
+      </section>
+
+      <!-- 29 -->
+      <section class="topic" id="decomposition" data-part="Distributed edge AI" data-short="Local or offload?">
+        <header class="topic-head">
+          <span class="topic-num">29</span>
+          <div><h2>End-to-end latency decomposition</h2><p class="kicker">Would offloading still win if the network got twice as slow?</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Cook at home in two hours, or order from a restaurant that cooks in half an hour but needs delivery time? Ordering wins as long as cooking plus delivery stays under two hours.</p>
+              <p>Double the delivery time and check again. That is all this slide asks.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>Slide 48 (<strong>illustrative values</strong>):</p>
+              <div class="table-wrap">
+                <table class="tt">
+                  <thead><tr><th>Component</th><th>Local inference</th><th class="out">Edge offloading</th></tr></thead>
+                  <tbody>
+                    <tr><td>Communication</td><td>0 ms</td><td class="out">25 ms</td></tr>
+                    <tr><td>Queuing</td><td>0 ms</td><td class="out">10 ms</td></tr>
+                    <tr><td>Processing (including inference)</td><td>120 ms</td><td class="out">35 ms</td></tr>
+                    <tr><td><strong>Total</strong></td><td><strong>120 ms</strong></td><td class="out"><strong>70 ms</strong></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p><strong>Question on the slide: would offloading still be advantageous if network latency doubled?</strong> The slide leaves it open. Worked out with its numbers, taking "network latency" to mean the communication row:</p>
+              <ul>
+                <li>Communication doubles from 25 ms to 50 ms. Offloading total: 50 + 10 + 35 = <strong>95 ms</strong>.</li>
+                <li>Local inference is still 120 ms. So <strong>yes</strong>: offloading is still faster, by 25 ms (down from a 50 ms advantage).</li>
+                <li><strong>Break-even:</strong> offloading wins while communication &lt; 120 - 10 - 35 = <strong>75 ms</strong>, which is three times the original 25 ms.</li>
+              </ul>
+              <div class="formula">offload if T<sub>comm</sub> + T<sub>queue</sub> + T<sub>proc,edge</sub> &lt; T<sub>proc,local</sub></div>
+              <p>If a busier network also lengthened the queue, the margin would shrink faster: with both communication and queuing doubled the total is 50 + 20 + 35 = 105 ms, still under 120 ms.</p>
+            </div>
+          </div>
+        </div>
+        <div data-lab="breakeven"></div>
+        <div class="quiz" data-quiz="decomposition"></div>
+      </section>
+
+      <!-- 30 -->
+      <section class="topic" id="solution" data-part="Distributed edge AI" data-short="A practical solution">
+        <header class="topic-head">
+          <span class="topic-num">30</span>
+          <div><h2>A practical solution: an abstraction layer for the edge AI cluster</h2><p class="kicker">Discover, provision, orchestrate</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>A taxi dispatcher does not care which make of car each driver has. Drivers report in, the dispatcher keeps a list of who is free and where, and sends the best one.</p>
+              <p>The solution on this slide is a dispatcher for inference: every board runs the same small agent that hides what is inside the board.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>The aim is to introduce an <strong>abstraction layer</strong> that:</p>
+              <ul>
+                <li>enables <strong>interoperability</strong> between different AI-enabled devices;</li>
+                <li>allows <strong>platform-agnostic service discovery and provisioning</strong> of AI inference services;</li>
+                <li>supports <strong>seamless service orchestration</strong> and execution migration capabilities.</li>
+              </ul>
+              <p>The architecture figure on slide 49:</p>
+              <ul>
+                <li>An <strong>edge AI cluster</strong> of nodes (node 1 with a TPU, node 2 with a VPU, node N with a GPU). One node is the <strong>leader</strong>, the others are <strong>followers</strong>. Each runs a <strong>Consul agent</strong>.</li>
+                <li>Every node has two modules. <strong>AI model management:</strong> model converter, model downloader, model storage. <strong>AI inference management:</strong> services registry, provisioning agent.</li>
+                <li>The <strong>provisioning agent</strong> contains a health check monitor, an AI service controller, an orchestration engine and a performance profiler.</li>
+                <li>A <strong>control plane</strong> (coordination between nodes) is drawn separately from the <strong>data plane</strong> (the inference requests and results).</li>
+              </ul>
+              <p>General background: Consul is an open-source tool for service discovery and health checking. Nodes register the services they offer, the cluster elects a leader, and each service gets a health status. The model converter is what absorbs slide 30's problem: it turns one model into the format each board's accelerator needs.</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/architecture.png" alt="Edge AI cluster of three nodes with TPU, VPU and GPU, one leader and two followers, each with AI model management, AI inference management and a Consul agent; below, the modules in detail: model converter, model downloader, model storage, services registry and a provisioning agent with health check monitor, AI service controller, orchestration engine and performance profiler" width="929" height="838"></div>
+              <figcaption><b>Slide 49.</b> Architecture of the abstraction layer: a leader and followers, each with model management, inference management and a Consul agent.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="solution"></div>
+      </section>
+
+      <!-- 31 -->
+      <section class="topic" id="testbed" data-part="Distributed edge AI" data-short="Edge AI testbed">
+        <header class="topic-head">
+          <span class="topic-num">31</span>
+          <div><h2>The edge AI testbed</h2><p class="kicker">Three accelerator boards, four Raspberry Pis, and a network that misbehaves on purpose</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>To test the dispatcher you need real cars and real traffic. The testbed is a table of real boards, plus a network that is deliberately made to behave like a real mobile network: usually quick, sometimes very slow.</p>
+              <p>"13 ms on average" hides the important part. The delay swings so much that the average tells you little about any single request.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <ul>
+                <li><strong>Edge AI cluster:</strong> Intel Movidius Myriad X VPU (UP Squared AI Edge X), Google Edge TPU (Coral Dev Board), NVIDIA 128-core Maxwell GPU (Jetson Nano).</li>
+                <li><strong>End devices:</strong> Raspberry Pi 3 Model B (x4): 1.4 GHz 64-bit quad-core Arm Cortex-A53, 1 GB LPDDR2, MicroSD, Ethernet, Wi-Fi, Bluetooth.</li>
+                <li><strong>Network setup:</strong> controlled wireless network for device communication; emulation of realistic edge system deployment.</li>
+                <li><strong>Latency measurement and emulation:</strong> analysis based on 5G to edge server latency. Best-fit distribution: Stable (shape 1.6878, scale 0.0980). Average network latency: <strong>13.405 ms</strong>. Standard deviation: <strong>16.065 ms</strong>, showing high variability.</li>
+              </ul>
+              <p>The standard deviation is <em>larger than the mean</em>. Latency cannot be negative, so that is only possible if the distribution is strongly skewed: most values are small, and a long tail of occasional large delays pulls the mean and the spread up.</p>
+              <p>General background: a stable distribution with shape below 2 is a heavy-tailed family, used when extreme values are far more common than a bell curve would allow. The slide gives no unit for the scale parameter. The practical lesson is that a design that meets its deadline "on average" can still miss it often; requirements should be checked against the tail (for example the 95th or 99th percentile).</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/testbed.png" alt="Photograph of the testbed: the three edge AI cluster boards at the top, annotated with their specifications, and four Raspberry Pi end devices at the bottom, connected by network cables" width="982" height="1009"></div>
+              <figcaption><b>Slide 50.</b> The testbed: edge AI cluster (UP Squared, Coral Dev Board, Jetson Nano) and Raspberry Pi 3 end devices.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div data-lab="heavy-tail"></div>
+        <div class="quiz" data-quiz="testbed"></div>
+      </section>
+
+      <!-- 32 -->
+      <section class="topic" id="node-selection" data-part="Distributed edge AI" data-short="Edge node selection">
+        <header class="topic-head">
+          <span class="topic-num">32</span>
+          <div><h2>AI inference provisioning: edge node selection</h2><p class="kicker">Pass, warning, critical</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Each node wears a traffic light. Green: ready. Yellow: struggling. Red: cannot keep the promise.</p>
+              <p>A drone camera asks for object detection and needs the answer within 150 ms. The dispatcher sends it to a green node, and among the green ones to the one that is closest on the network. If that node turns red, the job moves.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>The sequence on slides 51 to 53:</p>
+              <ul>
+                <li><strong>1. Request.</strong> A UAV camera requests a service of object detection with <strong>QoS 150 ms</strong>, addressed by a service name: <code>https://objd.inference.service/</code>. The device asks for a <em>service</em>, not for a particular board.</li>
+                <li><strong>2. Assignment.</strong> The <strong>Consul agent assigns the request to the healthiest node</strong> of the edge AI cluster. In the figure the Coral Dev Board (TPU) is in <em>warning</em>, the Jetson Nano (GPU) and the UP Squared (VPU) are in <em>pass</em>.</li>
+                <li><strong>3. Tie-break on the network.</strong> "The UP Squared Board, which is installed into a base station, starts performing the requested task. Despite being in 'healthy' status as the Jetson Nano, it is chosen over the other board because of a better network latency respect to the end-device that has forwarded the request."</li>
+                <li><strong>4. Degradation.</strong> "UP Board health is set to critical because the QoS is not met anymore (network latency increased). The device offloads the detection to another (healthier) node." In the figure the work moves to the Jetson Nano.</li>
+              </ul>
+              <p>Two things to notice. Health is not just "is the board alive": a node is marked <strong>critical</strong> when the <strong>QoS for the requester is no longer met</strong>, even though the board itself is fine. And computing and networking are judged together, exactly as slide 45 demanded.</p>
+            </div>
+          </div>
+        </div>
+        <figure class="fig fig-wide fig-mid">
+          <div class="fig-frame"><img src="img/advanced-embedded-ai/node-selection.png" alt="Sequence diagram: an end device camera requests object detection with QoS 150 ms; the Consul agent assigns the request to the healthiest node; the Coral Dev Board is in warning, the Jetson Nano and the UP Squared are in pass; the UP Squared starts performing the task because of its better network latency" width="1100" height="662"></div>
+          <figcaption><b>Slides 51 and 52.</b> Request, assignment by the Consul agent, and the UP Squared chosen over the equally healthy Jetson Nano for its better network latency.</figcaption>
+        </figure>
+        <figure class="fig fig-wide fig-mid">
+          <div class="fig-frame"><img src="img/advanced-embedded-ai/node-critical.png" alt="Continuation of the sequence: the UP Squared lane turns red and is labelled critical; a dashed arrow hands the detection over to the Jetson Nano, which continues the video analysis" width="1100" height="413"></div>
+          <figcaption><b>Slide 53.</b> The UP board turns critical when the network latency rises, and the detection is offloaded to the Jetson Nano.</figcaption>
+        </figure>
+        <div data-lab="selection"></div>
+        <div class="quiz" data-quiz="node-selection"></div>
+      </section>
+
+      <!-- 33 -->
+      <section class="topic" id="migration" data-part="Distributed edge AI" data-short="Execution migration">
+        <header class="topic-head">
+          <span class="topic-num">33</span>
+          <div><h2>AI inference service execution orchestration and migration</h2><p class="kicker">Moving a running job without stopping the video</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>When a supermarket till gets overloaded, a second one opens and customers move over. Nobody goes home without shopping.</p>
+              <p>The demo does that with a live video: object detection starts on one board, and when that board is overloaded the same job carries on from another board.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p><strong>Object detection over real-time video streaming</strong> (slide 54):</p>
+              <ul>
+                <li>The application uses an object detection model (<strong>MobileNet-SSDv1</strong>).</li>
+                <li>The ML inference execution is <strong>migrated from an edge node to another one</strong> as soon as the device gets too <strong>overloaded</strong>, or <strong>network latency increases</strong>.</li>
+              </ul>
+              <p>The figure: (1) object detection runs on the Coral Dev Board; a "node overload" crosses it out; (2) it continues on the NVIDIA Jetson Nano.</p>
+              <p><strong>The demonstration</strong> (slides 55 and 56) is a dashboard with a cluster and service management overview, the video streams with detection boxes, bar charts of preprocessing, inference, network and total processing time per node with a horizontal line for the <strong>QoS requirement</strong>, and a network latency heatmap between nodes.</p>
+              <p>Migration works here because of the pieces on slide 49: every node can obtain and convert the same model (AI model management), every node registers the same service name (services registry), and the health check notices when the QoS is no longer met.</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/migration.png" alt="Step 1: object detection on the Coral Dev Board, crossed out with the label node overload. Step 2: the NVIDIA Jetson Nano takes over" width="1100" height="249"></div>
+              <figcaption><b>Slide 54.</b> Migration of the inference execution from the Coral Dev Board to the Jetson Nano on node overload.</figcaption>
+            </figure>
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/migration-demo.png" alt="Dashboard with two video streams of a city square with detection boxes and, under each, a bar chart of preprocessing, inference, network and total processing time with a QoS requirement line" width="1100" height="621"></div>
+              <figcaption><b>Slide 56.</b> AI inference execution migration in the demo: per-node time breakdown against the QoS requirement line.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <figure class="fig fig-wide">
+          <div class="fig-frame"><img src="img/advanced-embedded-ai/dashboard.png" alt="Demo dashboard: cluster and service management overview on the left, inference services and edge devices performance with two video streams and bar charts in the middle, and a network latency heatmap on the right" width="1100" height="474"></div>
+          <figcaption><b>Slide 55.</b> The practical demonstration: cluster overview, per-node inference performance and a network latency heatmap.</figcaption>
+        </figure>
+        <div class="quiz" data-quiz="migration"></div>
+      </section>
+
+      <!-- ================================================================ -->
+      <div class="part-head"><span class="part-label">Part 5</span><h2>Beyond traditional inference: generative and agentic AI</h2></div>
+
+      <!-- 34 -->
+      <section class="topic" id="language-models" data-part="Beyond inference" data-short="Language models at the edge">
+        <header class="topic-head">
+          <span class="topic-num">34</span>
+          <div><h2>Research outlook: language models at the edge</h2><p class="kicker">Promising, yet painful</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Chatbots normally live in data centres. Can a small one live on a Raspberry Pi? Yes, but it answers slowly and gets the board hot.</p>
+              <p>And the edge already has many small specialist models that are quick and dependable. A do-everything language model has to earn its place next to them.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p><strong>Current activities in the edge AI domain</strong> (slide 58), three themes:</p>
+              <ul>
+                <li><strong>Feasibility:</strong> how do we execute AI under resource constraints?</li>
+                <li><strong>Coordination:</strong> how do we distribute and coordinate AI computation?</li>
+                <li><strong>Dependability:</strong> how do we ensure dependable computational progress?</li>
+              </ul>
+              <p><strong>Language models (LMs) at the edge</strong> (slide 59) asks three questions:</p>
+              <ul>
+                <li>What are the computational and performance limits of running LMs on edge devices?</li>
+                <li>How do model and system configurations (e.g., size, quantization, threading) affect efficiency?</li>
+                <li>What are the trade-offs in terms of latency, energy, usability, and cost?</li>
+              </ul>
+              <p>Source on the slide: "Sometimes Painful but Certainly Promising: Feasibility and Trade-offs of Language Model Inference at the Edge", Abstreiter, Tarkoma and Morabito, doi.org/10.1145/3788870.</p>
+              <p><strong>Multi-modal LLMs (MMLLMs) at the edge</strong> (slide 60): what role do they play in the existing ecosystem?</p>
+              <ul>
+                <li>The edge is not an empty space: YOLOv8, DETR, Whisper, Vosk, ResNet-50, Tesseract, etc.</li>
+                <li>Those existing models are small, fast, predictable, and reliable.</li>
+                <li>By design, they are highly specialised.</li>
+              </ul>
+              <p>The plot's caption: "While accuracy is constant (if the model executes), latency varies drastically across devices." That is slide 33's lesson again, at a larger scale.</p>
+            </div>
+          </div>
+        </div>
+        <figure class="fig fig-wide">
+          <div class="fig-frame"><img src="img/advanced-embedded-ai/mmllm-latency.png" alt="Scatter plot of accuracy against latency in seconds on a logarithmic axis for several models and devices: accuracy stays on a few horizontal lines while latency spans several orders of magnitude" width="1100" height="249"></div>
+          <figcaption><b>Slide 60.</b> Accuracy vs latency across devices: "While accuracy is constant (if the model executes), latency varies drastically across devices."</figcaption>
+        </figure>
+        <div class="quiz" data-quiz="language-models"></div>
+      </section>
+
+      <!-- 35 -->
+      <section class="topic" id="genai-orchestration" data-part="Beyond inference" data-short="Orchestrating generative AI">
+        <header class="topic-head">
+          <span class="topic-num">35</span>
+          <div><h2>Orchestrating generative AI</h2><p class="kicker">Several small agents sharing one task</p></div>
+        </header>
+        <div class="topic-grid">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>One small device cannot run a big language model. But a group of small devices, each running a small one, can split a question between them, the way a group project is split between classmates.</p>
+              <p>The orchestration problem of Part 4 is back, with a new twist: now it also matters what the question means.</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>The figure on slide 61 shows four agents, each on a device, linked by three kinds of cooperation: <strong>distributed processing</strong>, <strong>coordinated reasoning</strong> and <strong>semantic offload</strong>. The legend lists what the orchestration looks at:</p>
+              <ul>
+                <li><strong>Task complexity</strong></li>
+                <li><strong>Device load</strong> (traffic-light colours, like the health states of slide 51)</li>
+                <li><strong>Reasoning task</strong></li>
+                <li><strong>Semantic pairing</strong></li>
+              </ul>
+              <p>Sources as printed on the slide: Morabito, R. and Jang, S., 2025. Smaller, Smarter, Closer: The Edge of Collaborative Generative AI. IEEE Internet Computing. Jang, S. and Morabito, R., 2025. Edge-first language model inference: Models, metrics, and tradeoffs. arXiv preprint arXiv:2505.16508.</p>
+            </div>
+          </div>
+          <div class="figs">
+            <figure class="fig">
+              <div class="fig-frame"><img src="img/advanced-embedded-ai/genai-agents.png" alt="Four agents connected by distributed processing, coordinated reasoning and semantic offload, with a legend listing task complexity, device load, reasoning task and semantic pairing" width="1100" height="468"></div>
+              <figcaption><b>Slide 61.</b> Collaborative generative AI at the edge: four agents and the criteria used to orchestrate them.</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="quiz" data-quiz="genai-orchestration"></div>
+      </section>
+
+      <!-- 36 -->
+      <section class="topic" id="llm-automation" data-part="Beyond inference" data-short="Automating embedded AI">
+        <header class="topic-head">
+          <span class="topic-num">36</span>
+          <div><h2>Automating embedded AI via LLMs</h2><p class="kicker">An autopilot for the TinyML lifecycle</p></div>
+        </header>
+        <div class="topic-grid" style="grid-template-columns:minmax(0,1fr)">
+          <div class="explain">
+            <div class="plain">
+              <div class="block-label">In plain words</div>
+              <p>Getting a model onto a microcontroller is a long chain of fiddly steps. The idea here is to let a large language model drive that chain: prepare the data, train, convert, and even write the sketch for the board.</p>
+              <p>The titles of the papers already tell you how it goes: "when the code autopilot breaks" and "autopilots need parachutes".</p>
+            </div>
+            <div class="tech">
+              <div class="block-label">Under the hood</div>
+              <p>The left side of slide 62 lists the <strong>embedded AI lifecycle</strong>: data collection, data processing, model design and training, model evaluation, optimisation and compression, conversion and compilation, embedded device deployment and execution, monitoring and model update. Beside it are the skills each step needs: data engineering, quantisation-aware training, model engineering, post-training quantisation, pruning, knowledge distillation, model serving and monitoring.</p>
+              <p>The right side shows the framework's <strong>operational workflow</strong>:</p>
+              <ul>
+                <li>An <strong>embedded ML autopilot</strong>: an autopilot core engine working with large language models.</li>
+                <li>It drives four components: a <strong>data processor</strong> (raw dataset to processed dataset), <strong>model training</strong> (trained model), a <strong>model converter</strong> (model with and without quantisation) and a <strong>sketch generator</strong> (a sketch ready for the end device).</li>
+                <li>An <strong>iterative loop with feedback and continuous improvement</strong>.</li>
+              </ul>
+              <p>The framework is BEAVER-EDGE, "autonomous lifecycle management for embedded AI at the edge" (github.com/beaver-edge/beaver-edge). References as printed on slide 63:</p>
+              <ul class="ax-reading">
+                <li>Wu, G., Tarkoma, S. and Morabito, R., 2025. Consolidating TinyML Lifecycle with Large Language Models: Reality, Illusion, or Opportunity? arXiv preprint arXiv:2501.12420. To appear in IEEE Internet of Things Magazine.</li>
+                <li>Morabito, R. and Wu, G., 2025. When the code autopilot breaks: Why large language models falter in embedded machine learning. Computer, 58(11), pp. 32-41.</li>
+                <li>Wu, G. and Morabito, R., 2026. BEAVER-EDGE: An LLM-orchestrated framework for edge AI lifecycle management automation. Future Generation Computer Systems, p. 108697.</li>
+                <li>Morabito, R. and Wu, G. "Autopilots Need Parachutes: Lessons Learned from LLM-Automated Embedded ML Pipelines." In Proceedings of the 27th ACM International Middleware Conference (Middleware '26), pp. 1-14. [To appear]</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <figure class="fig fig-wide">
+          <div class="fig-frame"><img src="img/advanced-embedded-ai/llm-autopilot.png" alt="Left: the embedded AI lifecycle from data collection to monitoring and model update. Right: an operational workflow in which an embedded ML autopilot with a core engine and large language models drives a data processor, model training, a model converter and a sketch generator, in an iterative loop with feedback" width="1100" height="434"></div>
+          <figcaption><b>Slide 62.</b> The embedded AI lifecycle (left) and an LLM-driven autopilot that automates it (right).</figcaption>
+        </figure>
+        <div class="quiz" data-quiz="llm-automation"></div>
+      </section>
+
+      <!-- ================================================================ -->
+      <section class="topic" id="cheat-sheet" data-toc-extra="Cheat sheet">
+        <header class="topic-head">
+          <span class="topic-num">&Sigma;</span>
+          <div><h2>Cheat sheet</h2><p class="kicker">The lists, formulas and numbers worth memorising</p></div>
+        </header>
+        <div class="cheat">
+          <div class="cheat-item"><h3>Training vs inference</h3><div class="formula">train once, infer many times</div><p>Inference: new data in, prediction out; less compute than training.</p></div>
+          <div class="cheat-item"><h3>Six inference metrics</h3><div class="formula">accuracy, throughput, latency, model size, energy, cost</div><p>Trade-offs among all of them; no one-size-fits-all best way.</p></div>
+          <div class="cheat-item"><h3>Not the same thing</h3><div class="formula">inference throughput / latency ≠ network throughput / latency</div><p>Delays add up along the path; the slowest stage limits throughput.</p></div>
+          <div class="cheat-item"><h3>Edge computing drivers</h3><div class="formula">latency, bandwidth, privacy / security, connectivity</div><p>Push applications, data and compute to the edge of the Internet.</p></div>
+          <div class="cheat-item"><h3>Levels of edge intelligence</h3><div class="formula">cloud → 1, 2, 3 (co-inference, on-device inference) → 4, 5, 6</div><p>Levels 1 to 3 still train on the cloud. Higher level: less or shorter offloading.</p></div>
+          <div class="cheat-item"><h3>Offloading</h3><div class="formula">D2C, D2E, D2D, hybrid</div><p>Split the network's execution, or send the data to be inferenced.</p></div>
+          <div class="cheat-item"><h3>Edge AI lifecycle</h3><div class="formula">... training → conversion → optimization → deployment → on-device serving</div><p>MCU vs microprocessor: about 10 000x less memory, 1000x less power.</p></div>
+          <div class="cheat-item"><h3>Accelerators</h3><div class="formula">CPU scalar, GPU vector, TPU matrix</div><p>Coral: Edge TPU. Jetson Nano: GPU. UP Squared: Myriad X VPU.</p></div>
+          <div class="cheat-item"><h3>Heterogeneity</h3><div class="formula">TensorRT, TensorFlow Lite (Edge TPU), OpenVINO</div><p>No out-of-the-box interoperability; latency varies per board.</p></div>
+          <div class="cheat-item"><h3>Inference pipeline</h3><div class="formula">preprocess (CPU) + inference (accelerator) + postprocess (CPU)</div><p>CPU 15+85+10 = 110 ms; GPU 25+20+10 = 55 ms; TPU 15+12+8 = 35 ms.</p></div>
+          <div class="cheat-item"><h3>Energy per frame</h3><div class="formula">E<sub>frame</sub> = P<sub>avg</sub> × T<sub>frame</sub></div><p>CPU 0.55 J, GPU 0.66 J, Edge TPU 0.14 J. Faster is not always more efficient.</p></div>
+          <div class="cheat-item"><h3>End-to-end latency</h3><div class="formula">T<sub>total</sub> = T<sub>network</sub> + T<sub>queue</sub> + T<sub>pre</sub> + T<sub>inf</sub> + T<sub>post</sub></div><p>Voice assistant: 200 ms. Tactile Internet, autonomous driving: below 10 ms.</p></div>
+          <div class="cheat-item"><h3>Offload or not</h3><div class="formula">offload if T<sub>comm</sub> + T<sub>queue</sub> + T<sub>proc,edge</sub> &lt; T<sub>proc,local</sub></div><p>Slide 48: 25 + 10 + 35 = 70 ms vs 120 ms. Break-even at 75 ms of communication.</p></div>
+          <div class="cheat-item"><h3>Requirements in practice</h3><div class="formula">interoperability, agnostic discovery, computing- and network-aware orchestration</div><p>3C: computing, caching, communication. Reliability: error rates, uptime, fault tolerance.</p></div>
+          <div class="cheat-item"><h3>Node selection</h3><div class="formula">healthiest node, then best network latency</div><p>Pass, warning, critical. Critical when the QoS (150 ms) is not met; then migrate.</p></div>
+          <div class="cheat-item"><h3>Testbed network</h3><div class="formula">mean 13.405 ms, standard deviation 16.065 ms</div><p>Spread larger than the mean: a heavy tail. Design for the tail, not the average.</p></div>
+        </div>
+        <h3 style="margin:22px 0 8px;font-size:15px">Further reading (slide 57)</h3>
+        <ul class="ax-reading">
+          <li>Morabito R. and Chiang M., 2021. "Discover, Provision, and Orchestration of Machine Learning Inference Services in Heterogeneous Edge: A Demonstration". In 2021 41st IEEE International Conference on Distributed Computing Systems (ICDCS 2021). IEEE. (Best Demo Award)</li>
+          <li>Morabito R., Tatipamula M., Tarkoma S. and Chiang M., 2023. "Edge AI Inference in Heterogeneous Constrained Computing: Feasibility and Opportunities". In 2023 IEEE International Workshop on Computer-Aided Modeling Analysis and Design of Communication Links and Networks (IEEE CAMAD).</li>
+          <li>Morabito, R. and Chiang, M., 2024. Exploring Edge AI Inference in Heterogeneous Environments: Requirements, Challenges, and Solutions. In IoT Edge Intelligence (pp. 37-66). Cham: Springer Nature Switzerland.</li>
+        </ul>
+      </section>
+
+      <p class="page-foot">Figures cropped from the lecture slides "Advanced Embedded AI: When On-Device AI is not Enough" by Roberto Morabito, DTU Compute, with their original sources noted. For personal study.</p>
+    </div>
+  </main>
+</div>
+
+<script src="assets/js/core.js"></script>
+<script src="assets/js/advanced-embedded-ai.js"></script>
+</body>
+</html>

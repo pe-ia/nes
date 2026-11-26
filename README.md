@@ -15,6 +15,7 @@ Each lecture page explains every concept twice, first in plain words and then te
 | 8 | [`embedded-ai.html`](site/embedded-ai.html) | Embedded AI |
 | 9 | [`time-sync.html`](site/time-sync.html) | Time Synchronisation |
 | 10 | [`wireless-nes.html`](site/wireless-nes.html) | Wireless Networked Embedded Systems |
+| 11 | [`advanced-embedded-ai.html`](site/advanced-embedded-ai.html) | Advanced Embedded AI |
 
 ## Running it
 
@@ -52,8 +53,9 @@ All lecture content this site is based on, and every figure under `site/img/`, c
 | 8 | Week 8: Embedded AI | Massimo Pavan |
 | 9 | Time Synchronisation | Xenofon (Fontas) Fafoutis |
 | 10 | Wireless Networked Embedded Systems | Xenofon (Fontas) Fafoutis |
+| 11 | Advanced Embedded AI: When On-Device AI is not Enough | Roberto Morabito |
 
-Xenofon (Fontas) Fafoutis is a Professor and Massimo Pavan a Postdoc at DTU Compute. The slides and their figures remain the property of their authors and of the original sources listed below. This site is an unofficial study aid; it is not affiliated with or endorsed by DTU or the lecturers.
+Xenofon (Fontas) Fafoutis is a Professor, Roberto Morabito an Associate Professor and Massimo Pavan a Postdoc at DTU Compute. The slides and their figures remain the property of their authors and of the original sources listed below. This site is an unofficial study aid; it is not affiliated with or endorsed by DTU or the lecturers.
 
 ### Third-party figures
 
@@ -113,6 +115,24 @@ Many slide figures are themselves taken from other sources, as credited on the s
 - STMicroelectronics, BALF-CC26-05D3 datasheet
 - Texas Instruments, CC2650 datasheet
 - Research papers: [10.1109/WF-IoT.2016.7845415](https://doi.org/10.1109/WF-IoT.2016.7845415), [10.4108/eai.1-12-2016.151713](https://doi.org/10.4108/eai.1-12-2016.151713), [10.1109/PIMRC.2017.8292262](https://doi.org/10.1109/PIMRC.2017.8292262)
+
+**Week 11: Advanced Embedded AI**
+- J. Verbraeken et al., *A survey on distributed machine learning*, ACM Computing Surveys 53(2), 2020
+- CONTACT Software blog (blog.contact-software.com, 2022) and CNBC (cnbc.com, 13 March 2023)
+- Z. Zhou et al., *Edge intelligence: Paving the last mile of artificial intelligence with edge computing*, Proceedings of the IEEE 107(8), 2019
+- taogu.site/project-mdl/1.mdldroidlite
+- Edge Impulse and TinyMLx courseware (github.com/edgeimpulse/courseware-embedded-machine-learning, github.com/tinyMLx/courseware)
+- *Convergence of edge computing and deep learning: A comprehensive survey* (arxiv.org/abs/1907.08349)
+- *Edge Intelligence: Empowering Intelligence to the Edge of Network* (ieeexplore.ieee.org/abstract/document/9596610)
+- *Bringing AI to the device: Edge AI chips come into their own* (bit.ly/3r31lJv)
+- thinkautonomous.ai/blog/vision-processing-units-vpus
+- newsletter.theaiedge.io/p/lets-speed-up-our-machine-learning
+- C.-J. Wu et al., *Machine learning at Facebook: Understanding inference at the edge*, IEEE HPCA, 2019
+- The Guardian (18 January 2024) and MobileSyrup (17 January 2024)
+- bravenewgeek.com/everything-you-know-about-latency-is-wrong
+- R. Morabito and S. Jang, *Smaller, Smarter, Closer: The Edge of Collaborative Generative AI*, IEEE Internet Computing, 2025; S. Jang and R. Morabito, *Edge-first language model inference: Models, metrics, and tradeoffs*, arXiv:2505.16508, 2025
+- BEAVER-EDGE (github.com/beaver-edge/beaver-edge)
+- Research paper: [10.1145/3788870](https://doi.org/10.1145/3788870)
 
 All trademarks and product names belong to their respective owners.
 
